@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Twin Kingdoms</title>
+  <style>
+    body {
+      background: linear-gradient(#141428, #1f2a44);
+      color: #eaeaea;
+      font-family: Georgia, "Times New Roman", serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 14px;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+
+    /* ================= ЗАСТАВКА (ГЛАВНОЕ МЕНЮ) ================= */
+    #menu {
+      position: fixed;
+      inset: 0;                       /* на весь экран */
+      z-index: 10;
+      background: linear-gradient(#0b0d1f 0%, #1c1533 45%, #3d1f4d 75%, #6b3555 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    /* звёзды на небе — маленькие точки через тень текста не сделаешь,
+       поэтому рисуем их градиентом-картинкой */
+    #menu::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 18%, #fff 99%, transparent),
+        radial-gradient(1px 1px at 28% 10%, #ffe9a8 99%, transparent),
+        radial-gradient(1.5px 1.5px at 44% 22%, #fff 99%, transparent),
+        radial-gradient(1px 1px at 63% 12%, #cfe4ff 99%, transparent),
+        radial-gradient(2px 2px at 78% 20%, #fff 99%, transparent),
+        radial-gradient(1px 1px at 88% 30%, #ffe9a8 99%, transparent),
+        radial-gradient(1.5px 1.5px at 20% 32%, #fff 99%, transparent),
+        radial-gradient(1px 1px at 55% 28%, #fff 99%, transparent);
+      pointer-events: none;
+    }
+    /* силуэты замков */
+    #castles {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      pointer-events: none;
+      opacity: 0.95;
+    }
+    /* окна светлого замка: тёплое мерцание */
+    .winL rect { filter: drop-shadow(0 0 4px rgba(255, 213, 74, 0.9)); animation: winFlick 3.2s ease-in-out infinite; }
+    .winL rect:nth-child(2n) { animation-delay: 1.1s; animation-duration: 2.7s; }
+    .winL rect:nth-child(3n) { animation-delay: 2s; animation-duration: 3.8s; }
+    @keyframes winFlick {
+      0%, 100% { opacity: 1; }
+      45% { opacity: 0.55; }
+      60% { opacity: 0.9; }
+    }
+    /* окна тёмного замка: багровый пульс */
+    .winD rect { filter: drop-shadow(0 0 5px rgba(255, 74, 94, 0.9)); animation: winPulse 2.2s ease-in-out infinite; }
+    .winD rect:nth-child(2n) { animation-delay: 0.8s; }
+    .winD rect:nth-child(3n) { animation-delay: 1.5s; }
+    @keyframes winPulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+    /* флаги: лёгкое покачивание у древка (вращение вокруг точки крепления) */
+    .flagL, .flagD {
+      transform-box: fill-box;
+      transform-origin: 0% 50%;
+      animation: flagWave 3.4s ease-in-out infinite;
+    }
+    .flagD { animation-duration: 2.8s; }
+    @keyframes flagWave {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-2.2deg); }
+    }
+    /* багровый кристалл над тёмным шпилем */
+    .orbD { filter: drop-shadow(0 0 8px rgba(232, 80, 106, 1)); animation: orbPulse 2.2s ease-in-out infinite; }
+    @keyframes orbPulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+    /* ореол луны: медленное дыхание */
+    .moon { animation: moonGlow 6s ease-in-out infinite; }
+    @keyframes moonGlow {
+      0%, 100% { opacity: 0.9; }
+      50% { opacity: 1; }
+    }
+    #dust {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #menuTitle {
+      position: relative;
+      font-size: clamp(40px, 9vw, 92px);
+      letter-spacing: 6px;
+      margin: 0;
+      color: #ffd54a;
+      text-shadow:
+        0 0 18px rgba(255, 213, 74, 0.55),
+        0 4px 10px rgba(0, 0, 0, 0.8);
+      text-align: center;
+      line-height: 1.05;
+    }
+    #menuSubtitle {
+      position: relative;
+      margin-top: 12px;
+      font-style: italic;
+      font-size: 19px;
+      color: #d9c9ff;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+    }
+    #menuButtons {
+      position: relative;
+      margin-top: 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+    /* панель сетевой игры в меню */
+    #netPanel {
+      position: relative;
+      margin-top: 48px;
+      display: none;            /* включается кнопкой «Сетевая игра» */
+      flex-direction: column;
+      gap: 14px;
+      align-items: center;
+    }
+    #joinRow { display: flex; gap: 10px; align-items: center; }
+    #codeInput {
+      width: 130px;
+      padding: 12px 10px;
+      font-family: inherit;
+      font-size: 20px;
+      letter-spacing: 4px;
+      text-align: center;
+      text-transform: uppercase;
+      color: #ffd54a;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid #6a6a90;
+      border-radius: 10px;
+      outline: none;
+    }
+    #codeInput:focus { border-color: #ffd54a; }
+    #netStatus {
+      margin: 0;
+      font-size: 15px;
+      color: #d9c9ff;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+      min-height: 20px;
+      text-align: center;
+      max-width: 90vw;
+    }
+    /* экран передачи хода (хотсит) */
+    #passScreen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(8, 6, 20, 0.94);
+      align-items: center;
+      justify-content: center;
+    }
+    #passCard {
+      width: min(460px, 92vw);
+      background: linear-gradient(#2c2440, #1e1830);
+      border: 2px solid #ffd54a;
+      border-radius: 14px;
+      padding: 26px 30px;
+      text-align: center;
+      box-shadow: 0 10px 50px rgba(0,0,0,0.7);
+    }
+    #passCard h2 { margin: 0 0 10px 0; color: #ffd54a; font-size: 24px; }
+    #passCard p { color: #d9c9ff; font-size: 17px; margin: 0 0 18px 0; }
+    #passName { color: #fff; }
+    #passBtn {
+      width: 100%;
+      padding: 12px 0;
+      font-family: inherit;
+      font-size: 18px;
+      border-radius: 10px;
+      border: 1px solid #9ab0ff;
+      background: linear-gradient(#2c4a8e, #1e3468);
+      color: #fff;
+      cursor: pointer;
+    }
+    #passBtn:hover { filter: brightness(1.2); }
+    .menuBtn {
+      width: 300px;
+      padding: 12px 0;
+      font-family: inherit;
+      font-size: 19px;
+      letter-spacing: 1px;
+      color: #fff;
+      background: linear-gradient(#c0392b, #8e2620);
+      border: 1px solid #ffb0a0;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+      transition: transform 0.1s, filter 0.1s;
+    }
+    .menuBtn:hover { filter: brightness(1.18); transform: scale(1.03); }
+    .menuBtn:active { transform: scale(0.98); }
+    .menuBtn.soon {
+      background: linear-gradient(#3a3a55, #26263c);
+      border-color: #6a6a90;
+      color: #b9b9d5;
+      cursor: default;
+      font-size: 16px;
+    }
+    .menuBtn.soon:hover { filter: none; transform: none; }
+
+    /* ================= ИГРА (скрыта, пока идёт заставка) ================= */
+    #gameUI {
+      display: none;                  /* появится после «Начать игру» */
+      flex-direction: column;
+      align-items: center;
+    }
+    #gameUI h1 {
+      margin: 0 0 8px 0;
+      font-size: 28px;
+      letter-spacing: 2px;
+      color: #ffd54a;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    }
+    #panel {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 17px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,213,74,0.35);
+      border-radius: 10px;
+      padding: 8px 18px;
+    }
+    #gold { color: #ffd54a; font-weight: bold; }
+    #moves { color: #8fe08f; font-weight: bold; }
+    #endTurn {
+      background: linear-gradient(#c0392b, #8e2620);
+      color: #fff;
+      border: 1px solid #e8a0a0;
+      border-radius: 8px;
+      padding: 6px 16px;
+      font-size: 15px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    #endTurn:hover { filter: brightness(1.15); }
+    /* всплывающее уведомление поверх карты */
+    #hint {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      max-width: 90vw;
+      background: rgba(20, 14, 40, 0.94);
+      border: 1px solid #ffd54a;
+      color: #ffd54a;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-family: inherit;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+      box-shadow: 0 4px 18px rgba(0,0,0,0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s;
+    }
+    #hint.show { opacity: 1; }
+    canvas {
+      border: 3px solid #4a4a70;
+      border-radius: 6px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+      cursor: pointer;
+    }
+
+    /* ================= ЭКРАН ГОРОДА ================= */
+    #townScreen {
+      display: none;                  /* открывается, когда герой входит в город */
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(8, 6, 20, 0.82);
+      align-items: center;
+      justify-content: center;
+    }
+    #townCard {
+      width: min(640px, 92vw);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(#2c2440, #1e1830);
+      border: 2px solid #ffd54a;
+      border-radius: 14px;
+      padding: 22px 28px;
+      box-shadow: 0 10px 50px rgba(0,0,0,0.7);
+    }
+    #townCard h2 { margin: 0 0 6px 0; color: #ffd54a; font-size: 26px; }
+    #townCard h3 { margin: 18px 0 8px 0; color: #d9c9ff; font-size: 18px; border-bottom: 1px solid rgba(217,201,255,0.25); padding-bottom: 4px; }
+    #townFlavor { font-style: italic; color: #b9a9d9; margin: 0 0 10px 0; }
+    .bRow, .uRow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+    }
+    .uRow .pPortrait {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      border: 1px solid #ffd54a;
+      flex-shrink: 0;
+    }
+    .aIcon {
+      height: 22px;
+      vertical-align: -6px;
+      margin: 0 3px 0 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,213,74,0.6);
+    }
+    .bName { font-weight: bold; color: #fff; }
+    .bDesc { font-size: 13px; color: #b9b9d5; margin-top: 2px; }
+    .tBtn {
+      font-family: inherit;
+      font-size: 15px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #ffb0a0;
+      background: linear-gradient(#c0392b, #8e2620);
+      color: #fff;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tBtn:hover { filter: brightness(1.15); }
+    .tBtn.gold { border-color: #ffd54a; background: linear-gradient(#b8860b, #8a6508); }
+    .tBtn:disabled {
+      border-color: #6a6a90;
+      background: linear-gradient(#3a3a55, #26263c);
+      color: #8f8fb0;
+      cursor: default;
+      filter: none;
+    }
+    #leaveTown {
+      margin-top: 14px;
+      width: 100%;
+      padding: 10px 0;
+      font-family: inherit;
+      font-size: 17px;
+      border-radius: 10px;
+      border: 1px solid #9ab0ff;
+      background: linear-gradient(#2c4a8e, #1e3468);
+      color: #fff;
+      cursor: pointer;
+    }
+    #leaveTown:hover { filter: brightness(1.2); }
+
+    /* ================= ЭКРАН ПОБЕДЫ ================= */
+    #winScreen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: radial-gradient(circle at center, #4a3a10 0%, #1a1208 60%, #0a0806 100%);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #winScreen .rays {
+      position: absolute;
+      width: 200vmax;
+      height: 200vmax;
+      background: repeating-conic-gradient(
+        rgba(255, 213, 74, 0.08) 0deg 10deg,
+        transparent 10deg 20deg
+      );
+      animation: rayspin 30s linear infinite;
+    }
+    @keyframes rayspin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    #winTitle {
+      position: relative;
+      font-size: clamp(60px, 14vw, 150px);
+      font-weight: bold;
+      letter-spacing: 8px;
+      color: #ffd54a;
+      text-shadow:
+        0 0 25px rgba(255, 213, 74, 0.8),
+        0 0 60px rgba(255, 160, 40, 0.5),
+        0 6px 14px rgba(0, 0, 0, 0.9);
+      animation: winpop 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+      text-align: center;
+    }
+    @keyframes winpop {
+      0% { transform: scale(0.2); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    #winSub {
+      position: relative;
+      margin-top: 10px;
+      font-style: italic;
+      font-size: clamp(16px, 3vw, 24px);
+      color: #ffe9b0;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+      animation: winfade 1.5s 0.5s both;
+    }
+    @keyframes winfade {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #winBtn {
+      position: relative;
+      margin-top: 46px;
+      padding: 12px 40px;
+      font-family: inherit;
+      font-size: 20px;
+      color: #fff;
+      background: linear-gradient(#c0392b, #8e2620);
+      border: 1px solid #ffd54a;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(255,213,74,0.4);
+      animation: winfade 1.5s 1s both;
+    }
+    #winBtn:hover { filter: brightness(1.2); }
+
+    /* ================= ЭКРАН БОЯ ================= */
+    #battleScreen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(30, 8, 8, 0.85);
+      align-items: center;
+      justify-content: center;
+    }
+    #battleCard {
+      width: min(700px, 94vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(#3a2020, #241418);
+      border: 2px solid #e8a060;
+      border-radius: 14px;
+      padding: 20px 26px;
+      box-shadow: 0 10px 50px rgba(0,0,0,0.7);
+    }
+    #battleCard h2 { margin: 0 0 12px 0; color: #ffd54a; font-size: 26px; text-align: center; }
+    #battleCanvas {
+      display: block;
+      margin: 0 auto 6px auto;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.15);
+      cursor: pointer;
+    }
+    #battleField { display: flex; gap: 12px; align-items: stretch; }
+    #battleField .army { flex: 1; min-width: 0; }
+    #battleField .army h3 { margin: 0 0 8px 0; color: #d9c9ff; font-size: 16px; }
+    #battleField .vs {
+      align-self: center;
+      font-size: 26px;
+      font-weight: bold;
+      color: #ffd54a;
+      text-shadow: 0 0 10px rgba(255,213,74,0.6);
+    }
+    .stackCard {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 7px 9px;
+      margin-bottom: 6px;
+    }
+    .stackCard img { width: 44px; height: 44px; border-radius: 8px; flex-shrink: 0; }
+    .stackInfo { flex: 1; min-width: 0; }
+    .stackName { font-size: 14px; font-weight: bold; color: #fff; }
+    .hpTrack {
+      margin-top: 4px;
+      height: 9px;
+      background: rgba(0,0,0,0.45);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .hpFill { height: 100%; background: linear-gradient(#8fe08f, #4ca64c); transition: width 0.4s; }
+    .hpFill.enemy { background: linear-gradient(#f08a8a, #c0392b); }
+    #battleLog {
+      margin-top: 12px;
+      min-height: 70px;
+      max-height: 150px;
+      overflow-y: auto;
+      background: rgba(0,0,0,0.35);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    #battleLog .bLine { color: #e4d8c8; }
+    #battleButtons {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+    }
+    #battleButtons .tBtn { flex: 1; padding: 10px 0; font-size: 16px; }
+    /* если в игре случится ошибка — увидим её прямо на странице */
+    #errbox {
+      display: none;
+      margin-top: 12px;
+      max-width: 700px;
+      background: #5a1020;
+      border: 1px solid #ff8080;
+      color: #ffdada;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-family: monospace;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== ГЛАВНОЕ МЕНЮ ===================== -->
+  <div id="menu">
+    <svg id="castles" viewBox="0 0 1200 260" preserveAspectRatio="none">
+      <defs>
+        <radialGradient id="moonGrad" cx="40%" cy="40%">
+          <stop offset="0%" stop-color="#fffdf2"/>
+          <stop offset="70%" stop-color="#f4ecd0"/>
+          <stop offset="100%" stop-color="#d8cba0"/>
+        </radialGradient>
+        <radialGradient id="moonHalo">
+          <stop offset="0%" stop-color="rgba(255,244,200,0.35)"/>
+          <stop offset="100%" stop-color="rgba(255,244,200,0)"/>
+        </radialGradient>
+        <linearGradient id="lightWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f2e6c2"/>
+          <stop offset="100%" stop-color="#b9a678"/>
+        </linearGradient>
+        <linearGradient id="lightTower" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f8efce"/>
+          <stop offset="100%" stop-color="#a8955f"/>
+        </linearGradient>
+        <linearGradient id="darkWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2a2040"/>
+          <stop offset="100%" stop-color="#120c22"/>
+        </linearGradient>
+        <linearGradient id="darkSpire" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3a2c58"/>
+          <stop offset="100%" stop-color="#1a1230"/>
+        </linearGradient>
+      </defs>
+
+      <!-- луна с ореолом -->
+      <g class="moon">
+        <circle cx="870" cy="52" r="78" fill="url(#moonHalo)"/>
+        <circle cx="870" cy="52" r="34" fill="url(#moonGrad)"/>
+        <circle cx="856" cy="42" r="6" fill="rgba(190,175,140,0.5)"/>
+        <circle cx="884" cy="64" r="4" fill="rgba(190,175,140,0.45)"/>
+        <circle cx="872" cy="34" r="3" fill="rgba(190,175,140,0.4)"/>
+      </g>
+
+      <!-- дальняя линия гор -->
+      <polygon points="0,250 90,150 180,215 260,130 340,210 430,160 520,235 600,180 700,240 1200,250 1200,260 0,260"
+               fill="#1d1533" opacity="0.85"/>
+      <!-- ближние холмы -->
+      <polygon points="0,252 150,210 300,245 460,215 620,248 780,225 950,250 1080,230 1200,252 1200,260 0,260"
+               fill="#171029"/>
+
+      <!-- дальний ряд леса (высокие ёлки) -->
+      <g fill="#130e24">
+        <polygon points="10,250 26,196 42,250"/>
+        <polygon points="60,250 78,186 96,250"/>
+        <polygon points="300,250 318,200 336,250"/>
+        <polygon points="352,250 368,190 384,250"/>
+        <polygon points="400,250 414,204 428,250"/>
+        <polygon points="560,250 576,198 592,250"/>
+        <polygon points="606,250 620,206 634,250"/>
+        <polygon points="760,250 778,192 796,250"/>
+        <polygon points="810,250 826,202 842,250"/>
+        <polygon points="852,250 868,196 884,250"/>
+        <polygon points="1180,250 1164,198 1148,250"/>
+        <polygon points="1130,250 1114,188 1098,250"/>
+      </g>
+      <!-- ближний ряд леса (пониже, темнее) -->
+      <g fill="#0e0a1c">
+        <polygon points="0,252 20,214 40,252"/>
+        <polygon points="120,252 136,220 152,252"/>
+        <polygon points="250,252 268,216 286,252"/>
+        <polygon points="430,252 446,222 462,252"/>
+        <polygon points="500,252 516,218 532,252"/>
+        <polygon points="650,252 668,214 686,252"/>
+        <polygon points="700,252 714,224 728,252"/>
+        <polygon points="900,252 918,218 936,252"/>
+        <polygon points="960,252 974,224 988,252"/>
+        <polygon points="1030,252 1046,218 1062,252"/>
+        <polygon points="1170,252 1186,216 1202,252"/>
+      </g>
+
+      <!-- ========== СВЕТЛЫЙ ЗАМОК (слева) ========== -->
+      <g>
+        <!-- скала-основание -->
+        <polygon points="30,252 60,235 250,235 290,252" fill="#241d3d"/>
+        <!-- боковые башни с зубцами -->
+        <g class="lt">
+          <rect x="62" y="150" width="34" height="90" fill="url(#lightTower)"/>
+          <rect x="58" y="142" width="42" height="10" fill="#d9c896"/>
+          <g fill="#d9c896">
+            <rect x="58" y="136" width="8" height="8"/>
+            <rect x="70" y="136" width="8" height="8"/>
+            <rect x="82" y="136" width="8" height="8"/>
+            <rect x="94" y="136" width="6" height="8"/>
+          </g>
+          <polygon points="58,136 79,108 100,136" fill="#e2b94e"/>
+        </g>
+        <g class="lt">
+          <rect x="218" y="150" width="34" height="90" fill="url(#lightTower)"/>
+          <rect x="214" y="142" width="42" height="10" fill="#d9c896"/>
+          <g fill="#d9c896">
+            <rect x="214" y="136" width="6" height="8"/>
+            <rect x="224" y="136" width="8" height="8"/>
+            <rect x="236" y="136" width="8" height="8"/>
+            <rect x="248" y="136" width="8" height="8"/>
+          </g>
+          <polygon points="214,136 235,108 256,136" fill="#e2b94e"/>
+        </g>
+        <!-- стена с зубцами -->
+        <rect x="92" y="180" width="130" height="60" fill="url(#lightWall)"/>
+        <g fill="#e8dcae">
+          <rect x="92" y="172" width="10" height="10"/>
+          <rect x="106" y="172" width="10" height="10"/>
+          <rect x="120" y="172" width="10" height="10"/>
+          <rect x="134" y="172" width="10" height="10"/>
+          <rect x="148" y="172" width="10" height="10"/>
+          <rect x="162" y="172" width="10" height="10"/>
+          <rect x="176" y="172" width="10" height="10"/>
+          <rect x="190" y="172" width="10" height="10"/>
+          <rect x="204" y="172" width="10" height="10"/>
+          <rect x="218" y="172" width="4" height="10"/>
+        </g>
+        <!-- главный донжон -->
+        <rect x="128" y="118" width="58" height="66" fill="url(#lightTower)"/>
+        <rect x="124" y="110" width="66" height="10" fill="#d9c896"/>
+        <g fill="#d9c896">
+          <rect x="124" y="104" width="8" height="8"/>
+          <rect x="136" y="104" width="8" height="8"/>
+          <rect x="148" y="104" width="8" height="8"/>
+          <rect x="160" y="104" width="8" height="8"/>
+          <rect x="172" y="104" width="8" height="8"/>
+          <rect x="184" y="104" width="6" height="8"/>
+        </g>
+        <polygon points="124,104 157,64 190,104" fill="#e2b94e"/>
+        <!-- флаг на шпиле -->
+        <g class="flagL">
+          <line x1="157" y1="64" x2="157" y2="34" stroke="#8a7a4a" stroke-width="2"/>
+          <polygon points="157,34 187,42 157,50" fill="#ffd54a"/>
+        </g>
+        <!-- ворота с аркой -->
+        <path d="M140,240 v-26 a17,17 0 0 1 34,0 v26 z" fill="#4a3620"/>
+        <path d="M140,240 v-26 a17,17 0 0 1 34,0" fill="none" stroke="#c9b87e" stroke-width="3"/>
+        <rect x="138" y="236" width="38" height="4" fill="#38280f"/>
+        <!-- светящиеся окна (тёплый свет) -->
+        <g class="winL">
+          <rect x="150" y="128" width="7" height="12" rx="3" fill="#ffd54a"/>
+          <rect x="168" y="128" width="7" height="12" rx="3" fill="#ffd54a"/>
+          <rect x="150" y="152" width="7" height="12" rx="3" fill="#ffdf7a"/>
+          <rect x="168" y="152" width="7" height="12" rx="3" fill="#ffd54a"/>
+          <rect x="72" y="166" width="6" height="11" rx="3" fill="#ffdf7a"/>
+          <rect x="228" y="166" width="6" height="11" rx="3" fill="#ffd54a"/>
+          <rect x="106" y="196" width="6" height="10" rx="3" fill="#ffd54a"/>
+          <rect x="202" y="196" width="6" height="10" rx="3" fill="#ffdf7a"/>
+        </g>
+      </g>
+
+      <!-- ========== ТЁМНЫЙ ЗАМОК (справа) ========== -->
+      <g>
+        <!-- скала-основание -->
+        <polygon points="910,252 950,232 1140,232 1180,252" fill="#181226"/>
+        <!-- рваные асимметричные шпили -->
+        <polygon points="976,236 976,120 988,90 1000,126 1000,236" fill="url(#darkSpire)"/>
+        <polygon points="996,236 996,150 1010,118 1024,144 1024,236" fill="url(#darkWall)"/>
+        <!-- центральный шпиль — самый высокий и кривой -->
+        <polygon points="1032,236 1032,74 1048,34 1056,66 1068,80 1068,236" fill="url(#darkSpire)"/>
+        <polygon points="1064,236 1064,140 1078,108 1092,146 1092,236" fill="url(#darkWall)"/>
+        <polygon points="1088,236 1088,126 1100,96 1112,130 1112,236" fill="url(#darkSpire)"/>
+        <!-- стена с шипами -->
+        <rect x="1000" y="186" width="112" height="50" fill="url(#darkWall)"/>
+        <polygon points="1000,186 1008,172 1016,186" fill="#2f2448"/>
+        <polygon points="1016,186 1024,168 1032,186" fill="#2f2448"/>
+        <polygon points="1032,186 1040,176 1048,186" fill="#2f2448"/>
+        <polygon points="1048,186 1056,166 1064,186" fill="#2f2448"/>
+        <polygon points="1064,186 1072,176 1080,186" fill="#2f2448"/>
+        <polygon points="1080,186 1088,168 1096,186" fill="#2f2448"/>
+        <polygon points="1096,186 1104,172 1112,186" fill="#2f2448"/>
+        <!-- вымпел на центральном шпиле -->
+        <g class="flagD">
+          <line x1="1048" y1="34" x2="1048" y2="12" stroke="#4a3a5a" stroke-width="2"/>
+          <polygon points="1048,12 1022,20 1048,26" fill="#c0392b"/>
+        </g>
+        <!-- багровый кристалл над шпилем -->
+        <circle class="orbD" cx="1048" cy="8" r="5" fill="#e8506a"/>
+        <!-- ворота-пасть -->
+        <path d="M1040,236 v-20 a16,16 0 0 1 32,0 v20 z" fill="#0a0614"/>
+        <path d="M1040,216 l4,6 4,-6 4,6 4,-6 4,6 4,-6 4,6 4,-6" fill="none" stroke="#3a2438" stroke-width="2"/>
+        <!-- красные окна (пульс) -->
+        <g class="winD">
+          <rect x="1044" y="92" width="6" height="11" rx="3" fill="#ff4a5e"/>
+          <rect x="1044" y="118" width="6" height="11" rx="3" fill="#e8506a"/>
+          <rect x="983" y="136" width="5" height="10" rx="2.5" fill="#ff4a5e"/>
+          <rect x="1066" y="150" width="5" height="10" rx="2.5" fill="#e8506a"/>
+          <rect x="1095" y="142" width="5" height="10" rx="2.5" fill="#ff4a5e"/>
+          <rect x="1014" y="200" width="5" height="9" rx="2.5" fill="#e8506a"/>
+          <rect x="1094" y="200" width="5" height="9" rx="2.5" fill="#ff4a5e"/>
+        </g>
+      </g>
+
+      <!-- земля под замками -->
+      <rect x="0" y="248" width="1200" height="12" fill="#100c1c"/>
+    </svg>
+
+    <!-- летящая пыль: золотая слева (свет), рубиновая справа (тьма) -->
+    <canvas id="dust"></canvas>
+
+    <h1 id="menuTitle">TWIN<br>KINGDOMS</h1>
+    <p id="menuSubtitle">Два королевства. Одна судьба.</p>
+
+    <div id="menuButtons">
+      <button class="menuBtn" id="startBtn">⚔️ Одиночная игра</button>
+      <button class="menuBtn" id="hotBtn">👥 Хотсит — за одним компом</button>
+      <button class="menuBtn" id="netBtn">🌐 Сетевая игра</button>
+      <button class="menuBtn soon">📖 Кампания — скоро</button>
+    </div>
+
+    <!-- панель сетевой игры -->
+    <div id="netPanel">
+      <button class="menuBtn" id="hostBtn">🏰 Создать игру</button>
+      <div id="joinRow">
+        <input id="codeInput" maxlength="4" placeholder="КОД" autocomplete="off">
+        <button class="menuBtn" id="joinBtn">🚪 Войти по коду</button>
+      </div>
+      <p id="netStatus">Создай игру и передай код другу — или введи его код.</p>
+      <button class="menuBtn soon" id="netBack">← Назад</button>
+    </div>
+  </div>
+
+  <!-- ===================== ИГРА ===================== -->
+  <div id="gameUI">
+    <h1>👑 TWIN KINGDOMS 👑</h1>
+    <div id="panel">
+      <span id="curPlayer"></span>
+      <span>📅 День: <span id="day">1</span></span>
+      <span>📈 Доход: +<span id="income">50</span> 💰/день</span>
+      <span>💰 Золото: <span id="gold">300</span></span>
+      <span>🪵 <span id="rWood">6</span></span>
+      <span>⛏️ <span id="rOre">4</span></span>
+      <span>🥈 <span id="rSilver">1</span></span>
+      <span>👣 Ходьба: <span id="moves">8</span></span>
+      <button id="endTurn">Следующий ход</button>
+    </div>
+    <canvas id="game" width="960" height="672"></canvas>
+    <div id="hint"></div>
+    <div id="errbox"></div>
+
+    <!-- ================= ЭКРАН ГОРОДА ================= -->
+    <div id="townScreen">
+      <div id="townCard">
+        <h2>🏰 <span id="townName">Гриндейл</span></h2>
+        <p id="townFlavor">Столица королевства Рассвета. Стены белого камня, на башнях золотые флаги.</p>
+
+        <h3>🏗️ Постройки</h3>
+        <div id="buildings"></div>
+
+        <h3>⚔️ Найм войск</h3>
+        <div id="units"></div>
+
+        <button id="leaveTown">🚪 Выйти из города</button>
+      </div>
+    </div>
+
+    <!-- ================= ЭКРАН ПОБЕДЫ ================= -->
+    <div id="winScreen">
+      <div class="rays"></div>
+      <div id="winTitle">YOU WIN!</div>
+      <p id="winSub">Замок Тьмы пал. Свет победил! 👑👑</p>
+      <button id="winBtn">☀️ Продолжить приключение</button>
+    </div>
+
+    <!-- ================= ЭКРАН БОЯ ================= -->
+    <div id="battleScreen">
+      <div id="battleCard">
+        <h2>⚔️ Бой!</h2>
+        <canvas id="battleCanvas" width="660" height="360"></canvas>
+        <div id="battleLog"></div>
+        <div id="battleButtons">
+          <button class="tBtn" id="waitBtn">⏭ Пропустить ход отряда</button>
+          <button class="tBtn" id="retreatBtn">🏳️ Отступить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ЭКРАН ПЕРЕДАЧИ ХОДА (хотсит) ================= -->
+  <div id="passScreen">
+    <div id="passCard">
+      <h2>🔄 Передайте компьютер</h2>
+      <p>Теперь ходит: <b id="passName">Тьма</b>.<br>Передайте компьютер другому игроку!</p>
+      <button id="passBtn">✔ Я готов!</button>
+    </div>
+  </div>
+
+  <script>
+    // показываем любые ошибки прямо на странице
+    window.onerror = function (msg, src, line) {
+      const box = document.getElementById("errbox");
+      box.style.display = "block";
+      box.textContent = "Ошибка: " + msg + " (строка " + line + ")";
+    };
+    // кнопки меню подключаются в game.js (startGame / hostGame / joinGame)
+  </script>
+  <script>
+    // пыль на главном меню: золотая (свет, слева) и рубиновая (тьма, справа)
+    (function () {
+      const c = document.getElementById("dust");
+      const g = c.getContext("2d");
+      let W = 0, H = 0;
+      function resize() { W = c.width = innerWidth; H = c.height = innerHeight; }
+      window.addEventListener("resize", resize);
+      resize();
+
+      const parts = [];
+      function spawn(side) {
+        const light = side === "L";
+        return {
+          x: light ? Math.random() * W * 0.4 : W - Math.random() * W * 0.4,
+          y: H * (0.45 + Math.random() * 0.55),
+          vx: (light ? 1 : -1) * (0.15 + Math.random() * 0.45),
+          vy: -(0.25 + Math.random() * 0.75),
+          size: 1 + Math.random() * 2.4,
+          life: 0,
+          maxLife: 250 + Math.random() * 350,
+          col: light ? [255, 213, 74] : [255, 45, 85], // золото / рубин
+          tw: Math.random() * Math.PI * 2,             // мерцание
+        };
+      }
+      for (let i = 0; i < 60; i++) {
+        const p = spawn(Math.random() < 0.5 ? "L" : "R");
+        p.life = Math.random() * p.maxLife; // не все появляются одновременно
+        parts.push(p);
+      }
+
+      function tick() {
+        // рисуем только пока заставка видна
+        if (document.getElementById("menu").style.display !== "none") {
+          g.clearRect(0, 0, W, H);
+          for (let i = 0; i < parts.length; i++) {
+            const p = parts[i];
+            p.life++;
+            p.x += p.vx + Math.sin(p.life / 40 + p.tw) * 0.3; // лёгкое покачивание
+            p.y += p.vy;
+            if (p.life >= p.maxLife || p.y < -10 || p.x < -10 || p.x > W + 10) {
+              parts[i] = spawn(p.col[1] > 100 ? "L" : "R");
+              continue;
+            }
+            const fade = Math.sin((p.life / p.maxLife) * Math.PI); // плавно влетает и тает
+            const tw2 = 0.6 + Math.sin(p.life / 7 + p.tw) * 0.4;   // искрение
+            const a = fade * tw2;
+            g.fillStyle = "rgba(" + p.col[0] + "," + p.col[1] + "," + p.col[2] + "," + a + ")";
+            g.beginPath();
+            g.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            g.fill();
+            // ореол вокруг крупной пылинки
+            if (p.size > 2.2) {
+              g.fillStyle = "rgba(" + p.col[0] + "," + p.col[1] + "," + p.col[2] + "," + a * 0.25 + ")";
+              g.beginPath();
+              g.arc(p.x, p.y, p.size * 2.5, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+  <script src="game.js"></script>
+</body>
+</html>
