@@ -1175,13 +1175,16 @@ function walkPath(path, pathCost) {
           darkRatusha.owned = true; // 💰 ещё +150 к доходу!
           updateHUD();
         }
-        // в хотсите Тьма нанимает войска в тёмной ратуше
-        // (в сети у гостя экран откроется сам, из снапшота)
+        // в хотсите Тьма нанимает войска в тёмной ратуше,
+        // в сети открываем экран гостю по каналу "town"
         if (cur === 1 && MODE === "hot") openTown();
+        else if (cur === 1 && MODE === "net-host") netTownOpen();
       }
       // Замок Тьмы — дом Тьмы: заходим и нанимаем войска
       if (here === "D" && cur === 1 && MODE === "hot") {
         openTown();
+      } else if (here === "D" && cur === 1 && MODE === "net-host") {
+        netTownOpen();
       }
       // шахты ресурсов — ступил и захватил
       if (here === "L" && !mines.wood) { mines.wood = true; updateHUD(); }
@@ -1222,7 +1225,7 @@ function handleMapClick(x, y) {
       }
       openTown();
     } else if (here === "D" && MODE !== "solo" && cur === 1) {
-      openTown(); // Тьма входит в свой родной замок
+      enterOwnTown(); // Тьма входит в свой родной замок
     }
     return;
   }
@@ -1324,6 +1327,20 @@ document.getElementById("passBtn").addEventListener("click", () => {
 });
 
 // ---------- ЭКРАН ГОРОДА ----------
+// Тьма входит в свой замок/ратушу: в хотсите — локально, в сети — гостю
+function enterOwnTown() {
+  if (MODE === "net-host") netTownOpen();
+  else openTown();
+}
+
+// хост просит гостя открыть экран города (на хосте НЕ открываем —
+// иначе его townOpen заблокирует все запросы гостя)
+function netTownOpen() {
+  if (netReady && sendTownToNet) {
+    try { sendTownToNet("open"); } catch (e) { /* не критично */ }
+  }
+}
+
 function openTown() {
   // в хотсите/сети у Тьмы своя вывеска (замок или ратуша — где стоит герой)
   if (MODE !== "solo" && cur === 1) {
@@ -3310,6 +3327,7 @@ let room = null;             // комната Trystero
 let sendStateToNet = null;   // снапшот: хост -> все
 let sendIntentToNet = null;  // просьба: гость -> хосту
 let sendHintToNet = null;    // уведомление: хост -> все
+let sendTownToNet = null;    // «открой экран города»: хост -> гостю
 let netReady = false;
 let guestWaitTimer = null;
 let netModulePromise = null;
@@ -3385,14 +3403,17 @@ function wireRoom(isHost) {
   const stateAction = room.makeAction("state");
   const intentAction = room.makeAction("intent");
   const hintAction = room.makeAction("hint");
+  const townAction = room.makeAction("town");
   sendStateToNet = (s) => stateAction.send(s);
   sendIntentToNet = (m) => intentAction.send(m);
   sendHintToNet = (t) => hintAction.send(t);
+  sendTownToNet = (t) => townAction.send(t);
   netReady = true;
 
   stateAction.onMessage((s) => { if (!isHost) onHostMessage(s); });
   intentAction.onMessage((m) => { if (isHost) onGuestIntent(m); });
   hintAction.onMessage((t) => { if (!isHost) showHint(t); });
+  townAction.onMessage((t) => { if (!isHost && t === "open" && !townOpen) openTown(); });
 
   if (!isHost) {
     // если хост так и не прислал состояние — код неверный
