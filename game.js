@@ -1745,7 +1745,7 @@ function startBattle(campKey, moveCost, from, enemyDefs, kind, rewardBase, tileX
   battleLoopStart();
   updateBattleButtons();
   document.getElementById("battleScreen").style.display = "flex";
-  if (MODE === "net-host") broadcastState(); // гость тоже видит начало боя
+  if (MODE === "net-host") netSendBattle(); // лёгкий пакет: только бой
 }
 
 // удар: mult — множитель (лучник в упор бьёт слабее), melee — можно контратаковать
@@ -1776,7 +1776,7 @@ function strike(att, def, mult, melee) {
       addLog("💀 Отряд " + aU.name + " уничтожен контратакой!");
     }
   }
-  if (MODE === "net-host") broadcastState(); // соперник видит каждый удар
+  if (MODE === "net-host") netSendBattle(); // лёгкий пакет: только бой
   checkBattleEnd();
 }
 
@@ -1869,6 +1869,7 @@ function beginSidePhase(side) {
   battle.selected = null;
   selectStack(battle.stacks.find((s) => s.side === side && stackAlive(s) && !s.acted) || null);
   updateBattleButtons();
+  if (MODE === "net-host") netSendBattle();
 }
 
 // ход врага (ИИ): идёт к ближайшему отряду героя и бьёт
@@ -1878,6 +1879,7 @@ function beginEnemyPhase() {
   battle.turnSide = "enemy";
   battle.selected = null;
   updateBattleButtons();
+  if (MODE === "net-host") netSendBattle();
   enemyTurn();
 }
 
@@ -1950,6 +1952,7 @@ function startNewRound() {
   battle.turnSide = "hero";
   selectStack(battle.stacks.find((s) => s.side === "hero" && stackAlive(s)) || null);
   updateBattleButtons();
+  if (MODE === "net-host") netSendBattle();
 }
 
 // ---------- ЗВУКИ ПОБЕДЫ (синтезируются кодом, без файлов) ----------
@@ -3164,6 +3167,50 @@ function serializeState() {
   };
 }
 
+// восстановить бой у гостя из снапшота (симуляция живёт у хоста).
+// Плавные позиции отрядов переносим с прежнего боя — без дёрганья.
+function applyBattle(b) {
+  const prev = battle;
+  battle = {
+    campKey: b.campKey, moveCost: b.moveCost, kind: b.kind, reward: b.reward,
+    tileX: b.tileX, tileY: b.tileY, round: b.round, phase: b.phase,
+    pvp: b.pvp, atkIdx: b.atkIdx, defIdx: b.defIdx, over: b.over,
+    turnSide: b.phase === "enemy" ? "enemy" : "hero",
+    selected: null, hover: null,
+    stacks: b.stacks.map((st) => {
+      const c = hexCenter(st.col, st.row);
+      return {
+        side: st.side, key: st.key, maxPool: st.maxPool, hpPool: st.hpPool,
+        col: st.col, row: st.row, speed: st.speed,
+        moved: st.moved, acted: st.acted, retaliated: st.retaliated,
+        vx: c.x, vy: c.y, reach: null, moving: false,
+      };
+    }),
+  };
+  // отряды продолжают «плыть» с того места, где были на экране гостя
+  if (prev && prev.kind === battle.kind) {
+    for (const st of battle.stacks) {
+      const old = prev.stacks.find((o) => o.side === st.side && o.key === st.key);
+      if (old) { st.vx = old.vx; st.vy = old.vy; }
+    }
+  }
+  battle.enemy = battle.stacks.find((x) => x.side === "enemy");
+  battle.hero = battle.stacks.filter((x) => x.side === "hero");
+  const logBox = document.getElementById("battleLog");
+  logBox.innerHTML = "";
+  for (const line of b.log || []) addLog(line);
+  battleLoopStart();
+  updateBattleButtons();
+  document.getElementById("battleScreen").style.display = "flex";
+}
+
+// хост -> гость: только состояние боя (лёгкий пакет вместо всего мира)
+function netSendBattle() {
+  if (netReady && sendBattleToNet) {
+    try { sendBattleToNet(serializeBattle()); } catch (e) { /* не критично */ }
+  }
+}
+
 // применить чужое состояние (гость). MODE не трогаем — он задаётся при подключении!
 function applyState(s) {
   day = s.day;
@@ -3203,34 +3250,8 @@ function applyState(s) {
   syncGlobalsFromPlayer(players[localIdx()]); // гость всегда видит своего героя
 
   // бой: восстанавливаем целиком (симуляция живёт только у хоста)
-  if (s.battle) {
-    const b = s.battle;
-    battle = {
-      campKey: b.campKey, moveCost: b.moveCost, kind: b.kind, reward: b.reward,
-      tileX: b.tileX, tileY: b.tileY, round: b.round, phase: b.phase,
-      pvp: b.pvp, atkIdx: b.atkIdx, defIdx: b.defIdx, over: b.over,
-      turnSide: b.phase === "enemy" ? "enemy" : "hero",
-      selected: null, hover: null,
-      stacks: b.stacks.map((st) => {
-        const c = hexCenter(st.col, st.row);
-        const copy = {
-          side: st.side, key: st.key, maxPool: st.maxPool, hpPool: st.hpPool,
-          col: st.col, row: st.row, speed: st.speed,
-          moved: st.moved, acted: st.acted, retaliated: st.retaliated,
-          vx: c.x, vy: c.y, reach: null, moving: false,
-        };
-        return copy;
-      }),
-    };
-    battle.enemy = battle.stacks.find((x) => x.side === "enemy");
-    battle.hero = battle.stacks.filter((x) => x.side === "hero");
-    const logBox = document.getElementById("battleLog");
-    logBox.innerHTML = "";
-    for (const line of b.log || []) addLog(line);
-    battleLoopStart();
-    updateBattleButtons();
-    document.getElementById("battleScreen").style.display = "flex";
-  } else if (battle) {
+  if (s.battle) applyBattle(s.battle);
+  else if (battle) {
     battle = null;
     document.getElementById("battleScreen").style.display = "none";
   }
@@ -3363,6 +3384,7 @@ let sendIntentToNet = null;  // просьба: гость -> хосту
 let sendHintToNet = null;    // уведомление: хост -> все
 let sendTownToNet = null;    // «открой экран города»: хост -> гостю
 let sendPosToNet = null;     // лёгкие координаты короля: хост -> гостю
+let sendBattleToNet = null;  // состояние боя: хост -> гостю
 let netReady = false;
 let guestWaitTimer = null;
 let netModulePromise = null;
@@ -3448,23 +3470,28 @@ function wireRoom(isHost) {
   const hintAction = room.makeAction("hint");
   const townAction = room.makeAction("town");
   const posAction = room.makeAction("pos");
+  const bstateAction = room.makeAction("bstate");
   sendStateToNet = (s) => stateAction.send(s);
   sendIntentToNet = (m) => intentAction.send(m);
   sendHintToNet = (t) => hintAction.send(t);
   sendTownToNet = (t) => townAction.send(t);
   sendPosToNet = (p) => posAction.send(p);
+  sendBattleToNet = (b) => bstateAction.send(b);
   netReady = true;
 
   stateAction.onMessage((s) => { if (!isHost) onHostMessage(s); });
   intentAction.onMessage((m) => { if (isHost) onGuestIntent(m); });
   hintAction.onMessage((t) => { if (!isHost) showHint(t); });
   townAction.onMessage((t) => { if (!isHost && t === "open" && !townOpen) openTown(); });
+  bstateAction.onMessage((b) => {
+    if (!isHost && b) applyBattle(b); // только бой, без пересборки мира
+  });
   posAction.onMessage((p) => {
     if (isHost || !p || !players[p.i]) return;
-    // лёгкое обновление позиции без пересборки всего состояния
     const ph = players[p.i].hero;
     ph.x = p.x; ph.y = p.y; ph.movesLeft = p.ml;
-    if (p.i === localIdx()) {
+    // свой король: не трогаем, пока локальная анимация ходьбы идёт — иначе дёргается
+    if (p.i === localIdx() && !moving) {
       hero.x = ph.x; hero.y = ph.y; hero.movesLeft = p.ml;
       updateHUD();
     }
@@ -3522,6 +3549,15 @@ function onHostMessage(s) {
 }
 
 // ---------- ХОСТ ОБРАБАТЫВАЕТ ПРОСЬБЫ ГОСТЯ ----------
+// какой стороной боя сейчас управляет гость (null — никакой):
+// гость-атакующий кликает в свою фазу, гость-защитник — в фазу "enemy" (PvP)
+function guestControlsBattle() {
+  if (!battle || battle.over) return null;
+  if (battle.atkIdx === 1) return battle.phase === "hero" ? "hero" : null;
+  if (battle.pvp && battle.defIdx === 1) return battle.phase === "enemy" ? "enemy" : null;
+  return null;
+}
+
 function onGuestIntent(m) {
   if (!m || !m.kind) return;
   if (cur !== 1) return; // сейчас ход не гостя
@@ -3537,12 +3573,11 @@ function onGuestIntent(m) {
   } else if (m.kind === "hire") {
     hireUnit(m.key);      // broadcast внутри
   } else if (m.kind === "battleClick") {
-    if (!battle || battle.over) return;
-    if (!(battle.pvp && battle.defIdx === 1 && battle.phase === "enemy")) return;
+    if (!guestControlsBattle()) return;
     handleBattleClick(m.col, m.row);
   } else if (m.kind === "battleWait") {
-    if (!battle || battle.over) return;
-    if (battle.pvp && battle.defIdx === 1 && battle.phase === "enemy") waitAction();
+    if (!guestControlsBattle()) return;
+    waitAction();
   } else if (m.kind === "battleRetreat") {
     if (battle && !battle.over) { closeBattle(); broadcastState(); }
   }
