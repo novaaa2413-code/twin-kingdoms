@@ -1144,7 +1144,8 @@ function walkPath(path, pathCost) {
       gold += 100;
     }
     updateHUD();
-    if (MODE === "net-host") broadcastState(); // соперник видит каждый шаг
+    // в движении шлём только позицию (лёгкий пакет) — полное состояние в конце
+    if (MODE === "net-host") netSendPos();
     i++;
     if (i >= path.length) {
       clearInterval(timer);
@@ -3123,7 +3124,7 @@ function serializeState() {
       gold: p.gold, res: Object.assign({}, p.res), mines: Object.assign({}, p.mines),
       townOwned: p.townOwned, townBuilt: Object.assign({}, p.townBuilt),
       ratushaOwned: p.ratushaOwned, darkRatushaOwned: p.darkRatushaOwned,
-      explored: [Array.from(p.explored[0]), Array.from(p.explored[1])],
+      explored: [Array.from(p.explored[0]).join(";"), Array.from(p.explored[1]).join(";")],
       home: Object.assign({}, p.home),
     })),
     cur,
@@ -3162,7 +3163,8 @@ function applyState(s) {
     gold: p.gold, res: Object.assign({}, p.res), mines: Object.assign({}, p.mines),
     townOwned: p.townOwned, townBuilt: Object.assign({}, p.townBuilt),
     ratushaOwned: p.ratushaOwned, darkRatushaOwned: p.darkRatushaOwned,
-    explored: [new Set(p.explored[0]), new Set(p.explored[1])],
+    explored: [new Set(p.explored[0] ? p.explored[0].split(";") : []),
+               new Set(p.explored[1] ? p.explored[1].split(";") : [])],
     home: Object.assign({}, p.home),
   }));
   cur = s.cur;
@@ -3328,6 +3330,7 @@ let sendStateToNet = null;   // снапшот: хост -> все
 let sendIntentToNet = null;  // просьба: гость -> хосту
 let sendHintToNet = null;    // уведомление: хост -> все
 let sendTownToNet = null;    // «открой экран города»: хост -> гостю
+let sendPosToNet = null;     // лёгкие координаты короля: хост -> гостю
 let netReady = false;
 let guestWaitTimer = null;
 let netModulePromise = null;
@@ -3382,6 +3385,14 @@ function netHint(text) {
   }
 }
 
+// лёгкий пакет «куда идёт король» (каждый шаг ходьбы, несколько байт)
+function netSendPos() {
+  if (!netReady || !sendPosToNet) return;
+  try {
+    sendPosToNet({ i: cur, x: hero.x, y: hero.y, ml: hero.movesLeft, mv: moving });
+  } catch (e) { /* не критично */ }
+}
+
 // подключить обработчики комнаты (одинаковые для хоста и гостя).
 // API Trystero 0.27: makeAction возвращает объект {send, onMessage},
 // обработчики получают контекст {peerId, ...}
@@ -3404,16 +3415,28 @@ function wireRoom(isHost) {
   const intentAction = room.makeAction("intent");
   const hintAction = room.makeAction("hint");
   const townAction = room.makeAction("town");
+  const posAction = room.makeAction("pos");
   sendStateToNet = (s) => stateAction.send(s);
   sendIntentToNet = (m) => intentAction.send(m);
   sendHintToNet = (t) => hintAction.send(t);
   sendTownToNet = (t) => townAction.send(t);
+  sendPosToNet = (p) => posAction.send(p);
   netReady = true;
 
   stateAction.onMessage((s) => { if (!isHost) onHostMessage(s); });
   intentAction.onMessage((m) => { if (isHost) onGuestIntent(m); });
   hintAction.onMessage((t) => { if (!isHost) showHint(t); });
   townAction.onMessage((t) => { if (!isHost && t === "open" && !townOpen) openTown(); });
+  posAction.onMessage((p) => {
+    if (isHost || !p || !players[p.i]) return;
+    // лёгкое обновление позиции без пересборки всего состояния
+    const ph = players[p.i].hero;
+    ph.x = p.x; ph.y = p.y; ph.movesLeft = p.ml;
+    if (p.i === localIdx()) {
+      hero.x = ph.x; hero.y = ph.y; hero.movesLeft = p.ml;
+      updateHUD();
+    }
+  });
 
   if (!isHost) {
     // если хост так и не прислал состояние — код неверный
