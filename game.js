@@ -2925,9 +2925,8 @@ function heroSkin(idx) {
 }
 
 function drawHero(time) {
-  drawHeroFigure(hero, time, moving, heroSkin(cur),
-    players.length > 1 && players[cur] && players[cur].isDark
-      ? "rgba(192,57,43,0.55)" : null);
+  // свой король: скин по СВОЕМУ игроку (у гостя это всегда Тьма, а не cur)
+  drawHeroFigure(hero, time, moving, heroSkin(localIdx()), null);
 }
 
 // индекс «моего» игрока для экрана (в сети гость всегда видит Тьму)
