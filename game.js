@@ -1198,14 +1198,46 @@ function walkPath(path, pathCost) {
   }, 150);
 }
 
+// локальная анимация ходьбы на госте (предсказание): только визуал —
+// шаги, туман и шаги ходьбы; захваты/город/награды подтверждает хост
+function walkPreview(path, pathCost) {
+  moving = true;
+  hero.movesLeft -= pathCost;
+  updateHUD();
+  let i = 0;
+  const timer = setInterval(() => {
+    const step = path[i];
+    hero.x = step.x;
+    hero.y = step.y;
+    revealAround(hero.x, hero.y);
+    i++;
+    if (i >= path.length) {
+      clearInterval(timer);
+      moving = false;
+      updateHUD();
+    }
+  }, 150);
+}
+
 canvas.addEventListener("click", (e) => {
   if (moving || townOpen || battle) return;
   const rect = canvas.getBoundingClientRect();
   const x = Math.floor((e.clientX - rect.left) / TILE);
   const y = Math.floor((e.clientY - rect.top) / TILE);
   if (MODE === "net-guest") {
-    // гость только просит хост выполнить ход
-    if (cur === 1) sendIntent({ kind: "move", x, y });
+    if (cur !== 1) return;
+    // мгновенный отклик: предсказываем ходьбу локально, хост подтвердит
+    const reach = computeReachable();
+    const k = x + "," + y;
+    if (reach.cost[k] !== undefined) {
+      if (k === hero.x + "," + hero.y) {
+        const here = MAP[hero.y][hero.x];
+        if ((here === "D" || here === "E") && !townOpen) openTown();
+        return;
+      }
+      walkPreview(buildPath(k, reach.from), reach.cost[k]);
+    }
+    sendIntent({ kind: "move", x, y }); // хост исполняет по-настоящему
     return;
   }
   if (MODE === "net-host" && cur !== 0) return; // сейчас ход гостя
