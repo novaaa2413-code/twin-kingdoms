@@ -3222,8 +3222,8 @@ function generateWorld() {
   map2 = DARK_MAP.slice();
   const used1 = new Set(), used2 = new Set();
 
-  // замок Света — рядом со спавном короля
-  const castle = placeRandom(map1, "T", hero.x, hero.y, 2, 4, used1);
+  // замок Света — ВПЛОТНУЮ к спавну короля (1-2 клетки)
+  const castle = placeRandom(map1, "T", hero.x, hero.y, 1, 2, used1);
   placeRandom(map1, "R", hero.x, hero.y, 6, 13, used1);  // ратуша — подальше
   placeRandom(map1, "B", hero.x, hero.y, 4, 10, used1);  // лагерь разбойников
   const p1 = placeRandom(map1, "P", hero.x, hero.y, 10, 18, used1); // телепорт
@@ -3239,9 +3239,8 @@ function generateWorld() {
 
   // тёмный мир (входим в (2,10))
   if (MODE !== "solo") {
-    // в хотсите/сети Замок Тьмы — ДОМ Тьмы: ставим рядом со спавном,
-    // как Гриндейл рядом со спавном Света
-    placeRandom(map2, "D", 2, 10, 2, 4, used2);
+    // в хотсите/сети Замок Тьмы — ДОМ Тьмы: ВПЛОТНУЮ к спавну (1-2 клетки)
+    placeRandom(map2, "D", 2, 10, 1, 2, used2);
   } else {
     placeRandom(map2, "D", 2, 10, 8, 16, used2); // в соло это финальная цель — далеко
   }
